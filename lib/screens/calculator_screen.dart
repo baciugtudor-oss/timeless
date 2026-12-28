@@ -212,7 +212,6 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                 ),
               ),
               const SizedBox(height: AppSpacing.lg),
-
               _CalculationModeToggle(
                 value: isRemainingMode,
                 onChanged: (v) {
@@ -220,7 +219,6 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                   _calculateTime();
                 },
               ),
-
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 250),
                 switchInCurve: Curves.easeOutCubic,
@@ -238,16 +236,13 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                       )
                     : const SizedBox.shrink(key: ValueKey('remaining_balance_empty')),
               ),
-
               const SizedBox(height: AppSpacing.xl),
-
               ModernTextField(
                 label: 'PRODUCT PRICE',
                 controller: _priceController,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 prefixText: '\$ ',
               ),
-
               const SizedBox(height: AppSpacing.xxl),
 
               // Result Card
@@ -350,6 +345,8 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
                 ),
               ],
               const SizedBox(height: AppSpacing.lg),
+              _BudgetVerdictCard(price: _lastParsedPrice),
+              const SizedBox(height: AppSpacing.lg),
               _ItemsPerMonthCard(
                 price: _lastParsedPrice,
                 monthlySalary: isRemainingMode ? provider.remainingBalance : provider.monthlySalary,
@@ -430,6 +427,87 @@ class _CalculatorScreenState extends State<CalculatorScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _BudgetVerdictCard extends StatelessWidget {
+  const _BudgetVerdictCard({required this.price});
+
+  final double price;
+
+  @override
+  Widget build(BuildContext context) {
+    if (price <= 0) return const SizedBox.shrink();
+
+    final provider = context.watch<SettingsProvider>();
+    final verdict = provider.evaluateVerdict(price);
+    final pool = provider.activeBudgetPool();
+    final pct = pool > 0 ? (price / pool) * 100 : 999.0;
+
+    late final Color accent;
+    late final IconData icon;
+    late final String title;
+    late final String subtitle;
+
+    switch (verdict) {
+      case BudgetVerdict.green:
+        accent = Colors.green;
+        icon = Icons.verified_rounded;
+        title = 'Good moment to buy';
+        subtitle = 'Uses ${pct.toStringAsFixed(1)}% of your available budget pool.';
+        break;
+      case BudgetVerdict.yellow:
+        accent = Colors.amber.shade700;
+        icon = Icons.warning_amber_rounded;
+        title = 'Buy with caution';
+        subtitle = 'Uses ${pct.toStringAsFixed(1)}% of your available budget pool.';
+        break;
+      case BudgetVerdict.red:
+        accent = Theme.of(context).colorScheme.error;
+        icon = Icons.block_rounded;
+        title = 'Not the right moment';
+        subtitle = pool <= 0 || price > pool
+            ? 'Exceeds your available budget pool.'
+            : 'Consumes ${pct.toStringAsFixed(1)}% of your available budget pool.';
+        break;
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: AppSpacing.paddingLg,
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: accent.withValues(alpha: 0.45), width: 1.5),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: accent, size: 28),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: accent,
+                      ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.75),
+                      ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -645,3 +723,6 @@ class _RemainingMoneyTimeCard extends StatelessWidget {
     );
   }
 }
+```[cite: 6]
+
+După commit, mergi la **Actions** și vezi dacă build-ul iese verde; dacă apare vreo eroare, trimite-mi un screenshot.
