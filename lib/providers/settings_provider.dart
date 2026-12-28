@@ -1,9 +1,16 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+enum BudgetVerdict {
+  green,  // Ai suficient buget
+  yellow, // Cu prudență
+  red,    // Nu este momentul / depășește bugetul
+}
+
 class SettingsProvider extends ChangeNotifier {
   double _monthlySalary = 3000.0;
   double _monthlyHours = 160.0;
+  double _basicExpenses = 0.0;
   bool _isLoading = true;
 
   bool _useRemainingBalanceMode = false;
@@ -11,12 +18,17 @@ class SettingsProvider extends ChangeNotifier {
 
   double get monthlySalary => _monthlySalary;
   double get monthlyHours => _monthlyHours;
+  double get basicExpenses => _basicExpenses;
   bool get isLoading => _isLoading;
 
   bool get useRemainingBalanceMode => _useRemainingBalanceMode;
   double get remainingBalance => _remainingBalance;
 
+  double get disposableIncome => (_monthlySalary - _basicExpenses).clamp(0.0, double.infinity);
+
   double get hourlyWage => _monthlyHours > 0 ? _monthlySalary / _monthlyHours : 0.0;
+
+  double get realFreeHourlyWage => _monthlyHours > 0 ? disposableIncome / _monthlyHours : 0.0;
 
   SettingsProvider() {
     _loadSettings();
@@ -27,6 +39,7 @@ class SettingsProvider extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       _monthlySalary = prefs.getDouble('monthlySalary') ?? 3000.0;
       _monthlyHours = prefs.getDouble('monthlyHours') ?? 160.0;
+      _basicExpenses = prefs.getDouble('basicExpenses') ?? 0.0;
       _useRemainingBalanceMode = prefs.getBool('useRemainingBalanceMode') ?? false;
       _remainingBalance = prefs.getDouble('remainingBalance') ?? 0.0;
     } catch (e) {
@@ -37,15 +50,21 @@ class SettingsProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> updateSettings({required double salary, required double hours}) async {
+  Future<void> updateSettings({
+    required double salary,
+    required double hours,
+    required double basicExpenses,
+  }) async {
     _monthlySalary = salary;
     _monthlyHours = hours;
+    _basicExpenses = basicExpenses.clamp(0.0, double.infinity);
     notifyListeners();
 
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setDouble('monthlySalary', salary);
-      await prefs.setDouble('monthlyHours', hours);
+      await prefs.setDouble('monthlySalary', _monthlySalary);
+      await prefs.setDouble('monthlyHours', _monthlyHours);
+      await prefs.setDouble('basicExpenses', _basicExpenses);
     } catch (e) {
       debugPrint('Failed to save settings: $e');
     }
@@ -86,5 +105,23 @@ class SettingsProvider extends ChangeNotifier {
     final minutes = totalMinutes % 60;
 
     return {'hours': hours, 'minutes': minutes};
+  }
+
+  double activeBudgetPool() {
+    if (_useRemainingBalanceMode) {
+      return _remainingBalance;
+    }
+    return _basicExpenses > 0 ? disposableIncome : _monthlySalary;
+  }
+
+  BudgetVerdict evaluateVerdict(double price) {
+    if (price <= 0) return BudgetVerdict.green;
+    final pool = activeBudgetPool();
+    if (pool <= 0 || price > pool) return BudgetVerdict.red;
+
+    final ratio = price / pool;
+    if (ratio <= 0.15) return BudgetVerdict.green;
+    if (ratio <= 0.50) return BudgetVerdict.yellow;
+    return BudgetVerdict.red;
   }
 }
