@@ -14,6 +14,7 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   late TextEditingController _salaryController;
   late TextEditingController _hoursController;
+  late TextEditingController _expensesController;
   bool _isInitialized = false;
 
   @override
@@ -23,6 +24,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final provider = Provider.of<SettingsProvider>(context, listen: false);
       _salaryController = TextEditingController(text: provider.monthlySalary.toStringAsFixed(0));
       _hoursController = TextEditingController(text: provider.monthlyHours.toStringAsFixed(0));
+      _expensesController = TextEditingController(text: provider.basicExpenses.toStringAsFixed(0));
       _isInitialized = true;
     }
   }
@@ -31,28 +33,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void dispose() {
     _salaryController.dispose();
     _hoursController.dispose();
+    _expensesController.dispose();
     super.dispose();
   }
 
   void _saveSettings() {
     final salary = double.tryParse(_salaryController.text) ?? 0.0;
     final hours = double.tryParse(_hoursController.text) ?? 0.0;
-    
-    if (salary > 0 && hours > 0) {
-      context.read<SettingsProvider>().updateSettings(
-        salary: salary,
-        hours: hours,
-      );
+    final expenses = double.tryParse(_expensesController.text) ?? 0.0;
+
+    if (salary <= 0 || hours <= 0 || expenses < 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Settings updated successfully!', style: TextStyle(fontWeight: FontWeight.bold)),
-          backgroundColor: Theme.of(context).colorScheme.primary,
+          content: const Text('Enter valid positive salary and hours (expenses >= 0).'),
+          backgroundColor: Theme.of(context).colorScheme.error,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
           margin: const EdgeInsets.all(AppSpacing.md),
         ),
       );
+      return;
     }
+
+    context.read<SettingsProvider>().updateSettings(
+          salary: salary,
+          hours: hours,
+          basicExpenses: expenses,
+        );
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Settings updated successfully!', style: TextStyle(fontWeight: FontWeight.bold)),
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
+        margin: const EdgeInsets.all(AppSpacing.md),
+      ),
+    );
   }
 
   @override
@@ -82,13 +99,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'Tell us about your work to calculate the true cost of things.',
+                'Tell us about your work and fixed bills to judge real affordability.',
                 style: theme.textTheme.bodyLarge?.copyWith(
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                 ),
               ),
               const SizedBox(height: AppSpacing.xxl),
-              
               ModernTextField(
                 label: 'MONTHLY NET SALARY',
                 controller: _salaryController,
@@ -96,15 +112,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 prefixText: '\$ ',
               ),
               const SizedBox(height: AppSpacing.lg),
-              
               ModernTextField(
                 label: 'MONTHLY WORKING HOURS',
                 controller: _hoursController,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 suffixText: ' hrs',
               ),
+              const SizedBox(height: AppSpacing.lg),
+              ModernTextField(
+                label: 'BASE EXPENSES (RENT, BILLS, FOOD)',
+                controller: _expensesController,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                prefixText: '\$ ',
+              ),
               const SizedBox(height: AppSpacing.xxl),
-              
               Container(
                 padding: AppSpacing.paddingLg,
                 decoration: BoxDecoration(
@@ -115,28 +136,50 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     width: 2,
                   ),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                child: Column(
                   children: [
-                    Text(
-                      'Your Hourly Wage',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: theme.colorScheme.onPrimaryContainer,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Hourly Wage',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: theme.colorScheme.onPrimaryContainer,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          '\$${provider.hourlyWage.toStringAsFixed(2)}',
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
                     ),
-                    Text(
-                      '\$${provider.hourlyWage.toStringAsFixed(2)}',
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        color: theme.colorScheme.primary,
-                        fontWeight: FontWeight.w800,
-                      ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Disposable Monthly Income',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onPrimaryContainer.withValues(alpha: 0.8),
+                          ),
+                        ),
+                        Text(
+                          '\$${provider.disposableIncome.toStringAsFixed(0)}',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: theme.colorScheme.onPrimaryContainer,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: AppSpacing.xl),
-              
               ModernButton(
                 text: 'Save Details',
                 icon: Icons.check_circle_outline,
