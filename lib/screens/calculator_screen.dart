@@ -723,6 +723,3 @@ class _RemainingMoneyTimeCard extends StatelessWidget {
     );
   }
 }
-```[cite: 6]
-
-După commit, mergi la **Actions** și vezi dacă build-ul iese verde; dacă apare vreo eroare, trimite-mi un screenshot.
